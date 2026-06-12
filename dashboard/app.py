@@ -278,28 +278,190 @@ with col_left:
     st.subheader("Mô phỏng Thang máy")
     
     # Custom HTML animation
-    elevator_html = '<div style="background-color: #1e1e24; padding: 20px; border-radius: 12px; font-family: monospace; color: white;">'
-    elevator_html += f'<div style="font-size: 14px; margin-bottom: 15px; border-bottom: 1px solid #444; padding-bottom: 5px;">Bước: {step_count_val}/100 | Trạng thái: (Tầng={floor_val}, Hướng={direction_str}, Mask={bin(calls_mask_val)[2:].zfill(5)})</div>'
+    step_limit_str = "100"
     
-    for f in range(4, -1, -1):
-        is_here = (f == floor_val)
+    # Define call state classes and texts for each floor
+    calls_state = []
+    for f in range(5):
         has_call = ((calls_mask_val >> f) & 1 == 1)
+        calls_state.append({
+            "class": "call-active" if has_call else "call-inactive",
+            "text": "🚨 CALL" if has_call else "IDLE"
+        })
         
-        shaft_style = "border: 2px solid #0072FF; background: linear-gradient(135deg, #00C6FF, #0072FF); box-shadow: 0 0 10px #0072FF;" if is_here else "border: 1px dashed #555; background-color: #2e2e38;"
-        shaft_content = "[🛗 E]" if is_here else "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
-        
-        call_style = "background-color: #FF4B4B; color: white; box-shadow: 0 0 10px #FF4B4B; border-radius: 4px;" if has_call else "background-color: #3e3e4a; color: #777; border-radius: 4px;"
-        call_text = "🚨 CALL" if has_call else "  IDLE "
-        
-        elevator_html += (
-            f'<div style="display: flex; align-items: center; margin-bottom: 8px;">'
-            f'<div style="width: 80px; font-weight: bold; color: #ddd;">TẦNG {f}</div>'
-            f'<div style="width: 80px; text-align: center; padding: 10px; margin-right: 20px; border-radius: 6px; {shaft_style}">{shaft_content}</div>'
-            f'<div style="width: 100px; text-align: center; padding: 8px; font-size: 12px; font-weight: bold; {call_style}">{call_text}</div>'
-            f'</div>'
-        )
-    elevator_html += '</div>'
+    direction_arrow = "▲" if direction_str == "UP" else "▼" if direction_str == "DOWN" else "◀▶" if direction_str == "OPEN_DOOR" else "■"
     
+    elevator_html = f"""<style>
+@keyframes pulse-red-glow {{
+0% {{ transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 75, 75, 0.6); }}
+70% {{ transform: scale(1.02); box-shadow: 0 0 0 6px rgba(255, 75, 75, 0); }}
+100% {{ transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 75, 75, 0); }}
+}}
+@keyframes pulse-neon {{
+0% {{ box-shadow: 0 0 10px rgba(0, 219, 222, 0.5), inset 0 0 5px rgba(0, 219, 222, 0.3); }}
+50% {{ box-shadow: 0 0 22px rgba(0, 219, 222, 0.8), inset 0 0 10px rgba(0, 219, 222, 0.5); }}
+100% {{ box-shadow: 0 0 10px rgba(0, 219, 222, 0.5), inset 0 0 5px rgba(0, 219, 222, 0.3); }}
+}}
+.sim-panel {{
+background-color: #0b0b0f;
+border: 1px solid #1f1f28;
+padding: 20px;
+border-radius: 16px;
+font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+color: white;
+box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}}
+.sim-header {{
+font-size: 13px;
+margin-bottom: 20px;
+border-bottom: 1px solid #1f1f28;
+padding-bottom: 10px;
+color: #727288;
+display: flex;
+justify-content: space-between;
+}}
+.sim-layout {{
+display: flex;
+position: relative;
+height: 250px;
+justify-content: space-between;
+}}
+.floors-column {{
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+height: 100%;
+width: 70px;
+}}
+.floor-row-label {{
+height: 38px;
+display: flex;
+align-items: center;
+font-weight: 700;
+color: #8f8f9e;
+font-size: 0.85rem;
+}}
+.shaft-column {{
+position: relative;
+width: 100px;
+height: 100%;
+background-color: #13131a;
+border-radius: 10px;
+border: 1.5px solid #1f1f28;
+box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+}}
+.shaft-grid-lines {{
+position: absolute;
+top: 0;
+left: 0;
+right: 0;
+bottom: 0;
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+padding: 19px 0;
+box-sizing: border-box;
+pointer-events: none;
+}}
+.grid-line {{
+border-bottom: 1px dashed #1f1f28;
+width: 100%;
+}}
+.cabin-unit {{
+position: absolute;
+left: 5px;
+right: 5px;
+height: 38px;
+border-radius: 8px;
+background: linear-gradient(135deg, #00c6ff, #0072ff);
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+font-weight: bold;
+color: white;
+font-size: 0.75rem;
+box-shadow: 0 0 15px rgba(0, 114, 255, 0.6);
+transition: bottom 0.35s cubic-bezier(0.25, 1, 0.5, 1);
+animation: pulse-neon 2s infinite;
+z-index: 10;
+}}
+.cabin-icon {{
+font-size: 0.9rem;
+line-height: 1;
+}}
+.cabin-dir {{
+font-size: 0.6rem;
+opacity: 0.9;
+margin-top: 2px;
+}}
+.calls-column {{
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+height: 100%;
+width: 100px;
+}}
+.call-btn-box {{
+height: 38px;
+display: flex;
+align-items: center;
+}}
+.call-indicator-box {{
+width: 100%;
+text-align: center;
+padding: 6px 0;
+font-size: 10px;
+font-weight: 800;
+border-radius: 6px;
+letter-spacing: 0.5px;
+transition: all 0.3s ease;
+}}
+.call-active {{
+background: linear-gradient(135deg, #FF4B4B, #FF2222);
+color: white;
+animation: pulse-red-glow 1.5s infinite;
+}}
+.call-inactive {{
+background-color: #171721;
+border: 1px solid #1f1f28;
+color: #4b4b5c;
+}}
+</style>
+<div class="sim-panel">
+<div class="sim-header">
+<div>Bước: <strong style="color:white;">{step_count_val}/{step_limit_str}</strong></div>
+<div>Trạng thái: (Tầng=<strong style="color:#00c6ff;">{floor_val}</strong>, Hướng=<strong style="color:#fc00ff;">{direction_str}</strong>, Mask=<strong>{bin(calls_mask_val)[2:].zfill(5)}</strong>)</div>
+</div>
+<div class="sim-layout">
+<div class="floors-column">
+<div class="floor-row-label">TẦNG 4</div>
+<div class="floor-row-label">TẦNG 3</div>
+<div class="floor-row-label">TẦNG 2</div>
+<div class="floor-row-label">TẦNG 1</div>
+<div class="floor-row-label">TẦNG 0</div>
+</div>
+<div class="shaft-column">
+<div class="shaft-grid-lines">
+<div class="grid-line"></div>
+<div class="grid-line"></div>
+<div class="grid-line"></div>
+<div class="grid-line"></div>
+</div>
+<div class="cabin-unit" style="bottom: {floor_val * 53}px;">
+<div class="cabin-icon">🛗 CABIN</div>
+<div class="cabin-dir">{direction_str} {direction_arrow}</div>
+</div>
+</div>
+<div class="calls-column">
+<div class="call-btn-box"><div class="call-indicator-box {calls_state[4]['class']}">{calls_state[4]['text']}</div></div>
+<div class="call-btn-box"><div class="call-indicator-box {calls_state[3]['class']}">{calls_state[3]['text']}</div></div>
+<div class="call-btn-box"><div class="call-indicator-box {calls_state[2]['class']}">{calls_state[2]['text']}</div></div>
+<div class="call-btn-box"><div class="call-indicator-box {calls_state[1]['class']}">{calls_state[1]['text']}</div></div>
+<div class="call-btn-box"><div class="call-indicator-box {calls_state[0]['class']}">{calls_state[0]['text']}</div></div>
+</div>
+</div>
+</div>"""
     st.markdown(elevator_html, unsafe_allow_html=True)
     
     # Action history log
