@@ -1,0 +1,28 @@
+# Configuration settings for Elevator Control RL Project
+
+# Environment patterns
+environments:
+  rare_calls:
+    spawn_prob: 0.05
+    max_active_calls: 2
+  normal_calls:
+    spawn_prob: 0.20
+    max_active_calls: 3
+  peak_hours:
+    spawn_prob: 0.50
+    max_active_calls: 4
+
+# Training hyperparameters
+training:
+  episodes: 5000
+  lr: 0.1
+  gamma: 0.95
+  epsilon_start: 1.0
+  epsilon_decay: 0.999
+  epsilon_min: 0.01
+  eval_frequency: 100
+
+# Evaluation settings
+evaluation:
+  episodes: 100
+  seeds: [42, 101, 2023, 7, 99, 123, 456, 789, 888, 777]
